@@ -10,6 +10,8 @@ import com.flashcard.english_card.repository.FlashcardRepository;
 import com.flashcard.english_card.repository.FlashcardSetRepository;
 import com.flashcard.english_card.repository.UserRepository;
 import com.flashcard.english_card.service.FlashcardService;
+import com.flashcard.english_card.service.ReviewRecordService;
+import com.flashcard.english_card.service.StudySessionService;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -22,16 +24,22 @@ public class FlashcardServiceImpl implements FlashcardService {
     private final FlashcardMapper flashcardMapper;
     private final FlashcardSetRepository flashcardSetRepository;
     private final UserRepository userRepository;
+    private final ReviewRecordService reviewRecordService;
+    private final StudySessionService studySessionService;
 
     public FlashcardServiceImpl(
             FlashcardRepository flashcardRepository,
             FlashcardMapper flashcardMapper,
             FlashcardSetRepository flashcardSetRepository,
-            UserRepository userRepository){
+            UserRepository userRepository,
+            ReviewRecordService reviewRecordService,
+            StudySessionService studySessionService){
         this.flashcardRepository = flashcardRepository;
         this.flashcardMapper = flashcardMapper;
         this.flashcardSetRepository = flashcardSetRepository;
         this.userRepository = userRepository;
+        this.reviewRecordService = reviewRecordService;
+        this.studySessionService = studySessionService;
     }
 
     // Hàm dùng chung lấy User đang đăng nhập (xem user có tồn tại)
@@ -95,6 +103,7 @@ public class FlashcardServiceImpl implements FlashcardService {
         Flashcard card = validateCardOwnership(cardId, currentUser.getId());
         //tính toán boxlevel mới
         //trả lời đúng tăng level (tối đa 5), sai thì reset về 1
+        //Điều_kiện ? Kết_quả_nếu_ĐÚNG : Kết_quả_nếu_SAI;
         int currentLevel = card.getBoxLevel();
         int newLevel = isCorrect ? Math.min(currentLevel + 1, 5) : 1;
 
@@ -110,8 +119,13 @@ public class FlashcardServiceImpl implements FlashcardService {
         //cập nhật lại
         card.setBoxLevel(newLevel);
         card.setNextReviewDate(LocalDateTime.now().plusDays(daysToAdd));
-        //lưu lại và -> dto
+        //lưu lại
         Flashcard updateCard = flashcardRepository.save(card);
+        //lưu lịch sử ôn tập
+        String rating = isCorrect ? "CORRECT" : "INCORRECT";
+        reviewRecordService.recordReview(currentUser, updateCard, rating);
+        //tự động cộng +1 thẻ vào phiên học đang mở
+        studySessionService.incrementReviewedCount(currentUser.getId());
         return flashcardMapper.toDTO(updateCard);
     }
 
