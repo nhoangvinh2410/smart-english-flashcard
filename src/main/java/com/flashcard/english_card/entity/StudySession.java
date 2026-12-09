@@ -23,7 +23,7 @@ public class StudySession {
     @JoinColumn(name = "user_id", nullable = false)
     private User user; //phiên học này của User nào
 
-    private LocalDateTime starTime = LocalDateTime.now();
+    private LocalDateTime startTime = LocalDateTime.now();
     private LocalDateTime endTime;
     private Integer totalCardsReviewed = 0; //tổng số thẻ đã lật trong phiên học này
 }
